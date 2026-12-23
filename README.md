@@ -1,6 +1,6 @@
 <div align="center">
 
-# Constellobe
+# SILVERLY
 
 **Jewelry for every place on your ear.**
 
@@ -40,9 +40,7 @@ A Flutter app for composing a constellation of earrings: pick a place on the ear
 
 ## Overview
 
-Constellobe is a mobile storefront built around a single interaction: composing an ear stack. The home screen shows an illustrated portrait with four places to wear a piece (helix, upper lobe, second lobe and first lobe). Choosing a piece puts it on the ear, the total updates, and one button moves the complete stack into a gift box.
-
-The name joins *constellation*, the word for a curated group of ear piercings, and *lobe*.
+SILVERLY is a mobile storefront built around a single interaction: composing an ear stack. The home screen shows an illustrated portrait with four places to wear a piece (helix, upper lobe, second lobe and first lobe). Choosing a piece puts it on the ear, the total updates, and one button moves the complete stack into a gift box.
 
 Around the builder there is a full shopping flow: a filterable range, pieces that can be turned around in 3D, saved looks, checkout and order tracking. A style studio recolors the whole application live.
 
@@ -98,7 +96,7 @@ The app runs entirely on the device. It has no backend, no account and no online
 
 ## Project Architecture
 
-Constellobe uses a layered, feature-first structure.
+SILVERLY uses a layered, feature-first structure.
 
 ```text
 features/   Screens, and the shell that holds the navigation
