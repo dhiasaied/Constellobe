@@ -1,0 +1,108 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0">
+<script type="importmap">{"imports":{"three":"/three/build/three.module.js"}}</script>
+<script type="module">
+import * as T from 'three';
+const N=560, SS=2;
+const r=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
+r.setSize(N*SS,N*SS,false); r.toneMapping=T.ACESFilmicToneMapping; r.toneMappingExposure=1.02;
+document.body.appendChild(r.domElement);
+const V=(x,y,z)=>new T.Vector3(x,y,z);
+
+// Studio: a grey room with softboxes and black flags, which is what makes metal read as metal.
+function studio(){
+  const s=new T.Scene();
+  s.add(new T.Mesh(new T.SphereGeometry(50,48,24),new T.ShaderMaterial({side:T.BackSide,
+    vertexShader:'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'varying vec3 p;void main(){float t=smoothstep(-.7,.8,p.y);gl_FragColor=vec4(mix(vec3(.09,.09,.095),vec3(.66,.67,.69),t),1.);}'})));
+  const box=(x,y,z,w,h,i)=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(i,i,i),side:T.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);s.add(m)};
+  box(-18,12,20,14,20,5.5); box(20,16,8,8,22,3.6); box(0,28,2,26,12,4.2); box(-24,-4,4,5,22,2.6); box(12,-16,18,12,5,1.2);
+  box(4,6,30,5,26,.02); box(-6,-12,28,16,7,.03); box(26,-6,2,10,18,.02);
+  return s;
+}
+const pm=new T.PMREMGenerator(r); const env=pm.fromScene(studio(),0.012,.1,200).texture;
+const scene=new T.Scene(); scene.environment=env;
+const key=new T.DirectionalLight(0xffffff,1.6); key.position.set(-6,9,10); scene.add(key);
+const FIN={silver:[0xe9ebec,.13],vermeil:[0xe8b766,.15],smoke:[0x5d6266,.24]};
+let M,PEARL,STONE;
+function mats(f){const [c,ro]=FIN[f];
+  M=new T.MeshStandardMaterial({color:c,metalness:1,roughness:ro,side:T.DoubleSide});
+  PEARL=new T.MeshPhysicalMaterial({color:0xf3ece4,roughness:.28,metalness:0,clearcoat:1,clearcoatRoughness:.12,iridescence:.5,iridescenceIOR:1.4,envMapIntensity:.85});
+  STONE=new T.MeshPhysicalMaterial({color:0xf4f9ff,metalness:.55,roughness:.02,flatShading:true,envMapIntensity:1.7});}
+const mesh=(g,m=M)=>new T.Mesh(g,m);
+const ball=(R,m=M)=>mesh(new T.SphereGeometry(R,64,48),m);
+class Arc extends T.Curve{constructor(R,a,b){super();Object.assign(this,{R,a,b})}
+  getPoint(t){const k=this.a+(this.b-this.a)*t;return V(Math.sin(k)*this.R,Math.cos(k)*this.R,0)}}
+// ring in its own XY plane, angle 0 at the top
+function ring(kind,R,a,b){const g=new T.Group(),c=new Arc(R,a,b),L=Math.abs(b-a)*R;
+  const tube=(w,off=0,rad=R)=>{const cc=new Arc(rad,a,b);const m=mesh(new T.TubeGeometry(cc,220,w,24));m.position.z=off;g.add(m);
+    for(const t of[0,1]){const e=ball(w);e.position.copy(cc.getPoint(t));e.position.z=off;g.add(e)}};
+  if(kind==='smooth')tube(.95);
+  if(kind==='slim')tube(.6);
+  if(kind==='rope'){const n=Math.round(L/1.02),w=.62;for(const ph of[0,Math.PI]){const pts=[];const S=n*14;for(let i=0;i<=S;i++){const t=i/S,k=a+(b-a)*t,q=t*n*Math.PI*.95+ph,rr=R+Math.cos(q)*.52;pts.push(V(Math.sin(k)*rr,Math.cos(k)*rr,Math.sin(q)*.52))}
+      g.add(mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),S,w,14)))}}
+  if(kind==='beaded'){tube(.35);const n=Math.round(L/1.75);for(let i=0;i<=n;i++){const s=ball(.86);s.position.copy(c.getPoint(i/n));g.add(s)}}
+  if(kind==='twin'){tube(.62,-1.05);tube(.62,1.05);tube(.3,0,R*.97)}
+  if(kind==='wave'){const pts=[];for(let i=0;i<=200;i++){const t=i/200,k=a+(b-a)*t;pts.push(V(Math.sin(k)*R,Math.cos(k)*R,Math.sin(t*Math.PI*4)*.8))}
+    const cu=new T.CatmullRomCurve3(pts);g.add(mesh(new T.TubeGeometry(cu,260,.66,20)));for(const t of[0,1]){const e=ball(.66);e.position.copy(cu.getPoint(t));g.add(e)}}
+  return g}
+function star(){const P=[],o=[];for(let i=0;i<16;i++){const k=i/16*Math.PI*2+Math.PI/2,R=i%4===0?3.7:i%2===0?2.1:1.0;o.push(V(Math.cos(k)*R,Math.sin(k)*R,0))}
+  const top=V(0,0,1.25),bot=V(0,0,-.4);for(let i=0;i<16;i++){const a=o[i],b=o[(i+1)%16];P.push(top,a,b,bot,b,a)}
+  const g=new T.BufferGeometry().setFromPoints(P);g.computeVertexNormals();const m=M.clone();m.flatShading=true;m.roughness=Math.max(.2,m.roughness);return mesh(g,m)}
+function stud(id){const g=new T.Group();
+  if(id==='bead')g.add(ball(2.1));
+  if(id==='star')g.add(star());
+  if(id==='moon'){const d=mesh(new T.CylinderGeometry(3,3,.7,96));d.rotation.x=Math.PI/2;const p=d.geometry.attributes.position;
+    const f=mesh(new T.SphereGeometry(3,96,48,0,Math.PI*2,0,.62));const q=f.geometry.attributes.position;for(let i=0;i<q.count;i++){const x=q.getX(i),z=q.getZ(i);const n=.022*(Math.sin(x*4.1+z*2)+Math.sin(z*5.3-x*1.7)+Math.sin(x*7.7)*.5);q.setY(i,q.getY(i)+n)}f.geometry.computeVertexNormals();f.scale.set(1.72,1,1.72);f.rotation.x=Math.PI/2;f.position.z=-2.35;const o=mesh(new T.TorusGeometry(3,.3,20,96));g.add(o,f)}
+  if(id==='stone'){const c=mesh(new T.CylinderGeometry(1.25,2.15,1,12,1),STONE);c.rotation.x=Math.PI/2;c.position.z=.7;const t=mesh(new T.TorusGeometry(2.2,.42,20,72));t.position.z=.2;g.add(c,t);
+    for(let i=0;i<4;i++){const k=i*Math.PI/2+Math.PI/4,b=ball(.42);b.position.set(Math.cos(k)*2.05,Math.sin(k)*2.05,.75);g.add(b)}}
+  return g}
+function drop(id){const g=new T.Group();
+  if(id==='plumb'){const b=ball(1.45);const m=mesh(new T.CapsuleGeometry(.92,14.2,16,40));m.position.y=-9.6;const l=mesh(new T.TorusGeometry(.62,.2,12,32));l.position.y=-1.75;g.add(m,l,b)}
+  if(id==='chain'){const b=ball(1.5);g.add(b);for(let i=0;i<7;i++){const l=mesh(new T.TorusGeometry(.92,.27,14,36));l.scale.y=1.42;l.position.y=-2.3-i*1.92;l.rotation.y=i%2?1.15:.25;g.add(l)}const e=ball(1.25);e.position.y=-16.6;g.add(e)}
+  if(id==='pearl'){const b=ball(1.35);const l=mesh(new T.TorusGeometry(.8,.22,12,32));l.position.y=-2;const cap=mesh(new T.SphereGeometry(1.4,40,20,0,Math.PI*2,0,1.1));cap.position.y=-3.7;const p=ball(3.5,PEARL);p.scale.y=1.12;p.position.y=-6.6;g.add(b,l,cap,p)}
+  return g}
+const RING={rope:['rope',7.2],halo:['smooth',7],slim:['slim',5.6],beaded:['beaded',6.4],twin:['twin',4.3],wave:['wave',4.3]};
+const HELIX={rope:4.5,halo:4.3,slim:4,beaded:4.3,twin:4.2,wave:4.2};
+const STUD=['bead','star','moon','stone'],DROP=['plumb','chain','pearl'];
+function build(id,view){const g=new T.Group();
+  const solo=view==='solo';if(view==='pair'||solo){
+    const one=()=>{ if(RING[id]){const [k,R]=RING[id];const cuff=k==='twin'||k==='wave';const h=ring(k,R*(cuff?1.35:1),cuff?.35:.12,Math.PI*2-(cuff?.35:.12));h.rotation.set(.12,cuff?.72:.82,cuff?.18:.06);return h}
+      if(STUD.includes(id)){const s=stud(id);s.scale.setScalar(1.45);s.rotation.y=-.18;return s}
+      const d=drop(id);d.scale.setScalar(1.02);d.position.y=id==='pearl'?4.4:id==='chain'?8:9.4;const w=new T.Group();w.add(d);return w};
+    if(solo)return one(); const gap=RING[id]?6.6:STUD.includes(id)?6.6:4.6;const a=one(),b=one();a.position.x=-gap;b.position.x=gap;if(STUD.includes(id))b.rotation.y=.18;g.add(a,b);return g}
+  if(view==='helix'){const [k]=RING[id];const h=ring(k,HELIX[id],-1.85,1.85);
+    const ax=V(.40,-.74,.54).normalize();const up=V(0,0,1).addScaledVector(ax,-ax.z).normalize();const x=V().crossVectors(up,ax);
+    h.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x,up,ax));g.add(h);return g}
+  if(RING[id]){const [k,R]=RING[id];const h=ring(k,R,.02,Math.PI*2-.72);h.position.y=-R;h.rotation.y=0;const w=new T.Group();w.add(h);w.rotation.y=Math.PI+.93;w.rotation.z=.05;g.add(w);return g}
+  g.add(STUD.includes(id)?stud(id):drop(id));if(STUD.includes(id))g.rotation.y=-.22;return g}
+const cam=new T.OrthographicCamera(-1,1,1,-1,.1,200);cam.position.z=60;
+window.ids={worn:['plumb','rope','bead','halo','star','slim','moon','chain','pearl','stone','beaded'],helix:Object.keys(RING),pair:[...Object.keys(RING),...STUD,...DROP],solo:[...Object.keys(RING),...STUD,...DROP]};
+window.shoot=(id,view,fin)=>{mats(fin);const g=build(id,view);scene.add(g);
+  // worn: 28mm square with the hole 25% from the top. helix: 14mm centred. pair: 30mm centred.
+  const span={worn:28,helix:14,pair:30,solo:RING[id]?19:STUD.includes(id)?13:24}[view];const h=span/2;cam.left=-h;cam.right=h;const top=view==='worn'?span*.25:h;cam.top=top;cam.bottom=top-span;cam.updateProjectionMatrix();
+  r.setClearColor(0,0);r.render(scene,cam);
+  const c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(r.domElement,0,0,N,N);
+  scene.remove(g);return c.toDataURL('image/webp',.92)};
+
+// A full turn of one piece as a 6 x 4 sheet of 300px frames.
+window.spin=(id,fin)=>{mats(fin);const one=build(id,'solo'),g=new T.Group();
+  if(STUD.includes(id)||DROP.includes(id)){const y=STUD.includes(id)?0:(id==='pearl'?4.4:id==='chain'?8:9.4),post=mesh(new T.CylinderGeometry(.42,.42,9,20));post.rotation.x=Math.PI/2;post.position.set(0,y,-4.6);const clasp=mesh(new T.TorusGeometry(1.25,.5,16,40));clasp.position.set(0,y,-6.6);g.add(post,clasp)}
+  one.rotation.y=0;if(RING[id])one.rotation.set(0,0,0);g.add(one);
+  const tilt=new T.Group();tilt.rotation.x=.16;tilt.add(g);scene.add(tilt);
+  const F=300,span=STUD.includes(id)?15:RING[id]?20:24,h=span/2;cam.left=cam.bottom=-h;cam.right=cam.top=h;cam.updateProjectionMatrix();r.setSize(F*2,F*2,false);r.setClearColor(0,0);
+  const c=document.createElement('canvas');c.width=F*6;c.height=F*4;const x=c.getContext('2d');x.imageSmoothingQuality='high';
+  for(let i=0;i<24;i++){g.rotation.y=-.5+i/24*Math.PI*2;r.render(scene,cam);x.drawImage(r.domElement,i%6*F,Math.floor(i/6)*F,F,F)}
+  scene.remove(tilt);r.setSize(N*SS,N*SS,false);return c.toDataURL('image/webp',.86)};
+// The gift box, white and in parts, so the app can tint each part to its theme.
+window.box=part=>{const m=new T.MeshStandardMaterial({color:0xffffff,roughness:.85,metalness:0,envMapIntensity:.62,side:T.DoubleSide}),hold=new T.MeshBasicMaterial({colorWrite:false,side:T.DoubleSide});
+  const soft=(w,h,d,R)=>{const s=new T.Shape(),a=w/2-R,b=d/2-R;s.moveTo(-w/2,-b);s.lineTo(-w/2,b);s.quadraticCurveTo(-w/2,d/2,-a,d/2);s.lineTo(a,d/2);s.quadraticCurveTo(w/2,d/2,w/2,b);s.lineTo(w/2,-b);s.quadraticCurveTo(w/2,-d/2,a,-d/2);s.lineTo(-a,-d/2);s.quadraticCurveTo(-w/2,-d/2,-w/2,-b);return s};
+  const slab=(w,h,d,R,hole,bev=.12)=>{const s=soft(w,h,d,R);if(hole)s.holes.push(new T.Path(soft(w-hole,h,d-hole,Math.max(.1,R-hole/2)).getPoints(8)));const g=new T.ExtrudeGeometry(s,{depth:h,bevelEnabled:true,bevelSize:bev,bevelThickness:bev,bevelSegments:4,curveSegments:10});g.rotateX(-Math.PI/2);return g};
+  const add=(name,geo,y)=>{const o=new T.Mesh(geo,name===part?m:hold);o.position.y=y;o.renderOrder=name===part?1:0;grp.add(o);return o};const grp=new T.Group();
+  if(part==='base'||part==='cushion'){add('base',slab(20,.5,20,1.4),-8);add('base',slab(20,8,20,1.4,1.6),-7.6);add('cushion',slab(17.6,2.4,17.6,1.2,0,.7),-4.6)}
+  else{add('lid',slab(21.2,4,21.2,1.6),0);add('ribbon',new T.BoxGeometry(2.2,4.35,21.6),2.0);add('ribbon',new T.BoxGeometry(21.6,4.35,2.2),2.0);
+    for(const k of[-1,1]){const l=add('ribbon',new T.TorusGeometry(2.5,.5,16,56),6);l.scale.set(1.25,.85,2.6);l.position.x=k*2.9;l.rotation.set(0,.75,k*.5)}add('ribbon',new T.SphereGeometry(1.35,32,20),5.2).scale.set(1,.8,1.3)}
+  const w=new T.Group();w.add(grp);grp.rotation.y=.62;w.rotation.x=.62;scene.add(w);const lamp=new T.DirectionalLight(0xffffff,1.5);lamp.position.set(-7,14,12);key.visible=false;scene.add(lamp);
+  const h=17.5;cam.left=cam.bottom=-h;cam.right=cam.top=h;cam.updateProjectionMatrix();r.toneMapping=T.NoToneMapping;r.setClearColor(0,0);r.render(scene,cam);r.toneMapping=T.ACESFilmicToneMapping;
+  const c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(r.domElement,0,0,N,N);scene.remove(w,lamp);key.visible=true;return c.toDataURL('image/webp',.92)};
+window.ready=true;
+</script>
